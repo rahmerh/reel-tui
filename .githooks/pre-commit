@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks the commit when formatting or lint fails.
+exec make check

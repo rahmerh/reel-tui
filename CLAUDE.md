@@ -10,18 +10,17 @@ already been tried and broke. Do not undo one of these without re-reading its re
 
 A change is done when all of these pass, in this order:
 
-1. `cargo fmt --check`
-2. `cargo clippy --all-targets -- -D warnings` (this skips `tests/e2e.rs`; if you touched it, also
-   `cargo clippy --test e2e -- -D warnings`)
-3. `cargo test`
-4. `cargo install --path .` — always, so `~/.cargo/bin/reel` is current.
-5. Report unit coverage method and totals, or say it could not be measured.
+1. `make check` (fmt check, clippy on all targets and on `tests/e2e.rs`, warnings as errors; also run by
+   `.githooks/pre-commit`, enabled with `git config core.hooksPath .githooks`)
+2. `cargo test`
+3. `cargo install --path .` — always, so `~/.cargo/bin/reel` is current.
+4. Report unit coverage method and totals, or say it could not be measured.
 
 **E2E runs are restricted**: `cargo test --test e2e <scenario> -- --exact` only for a scenario you are writing or
 changing; the full `cargo test --test e2e` only as the release gate below.
 
-Everything goes straight to `main`, no feature branches. Commit quick and often and push: short imperative
-subjects (`Add keybinds menu`), one coherent change each.
+Everything goes straight to `main`, no feature branches. Commit quick and often and push, one coherent change each; subjects are
+Conventional Commits (`.githooks/commit-msg`).
 
 **Releases**: a tag is the deploy. Nothing runs on plain pushes; an exact semver tag on `main` (`0.2.0`) runs
 `.github/workflows/publish.yml`, which runs fmt, clippy, unit and e2e tests, then publishes to crates.io.
