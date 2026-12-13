@@ -3,8 +3,31 @@
 Rust 2024 TUI for inspecting and remuxing media with `ffmpeg`/`ffprobe`, and editing subtitle tracks against the
 picture. Library `reel_tui` holds everything; binary `reel` (`src/main.rs`) stays thin so tests drive the same code.
 
-This file holds only what the code does not say: how to work here, and traps where the obvious change has
-already been tried and broke. Do not undo one of these without re-reading its reason.
+## Docs
+
+`docs/` holds how the project behaves, one file per area, and is the first place to look. Don't load them up
+front: read the one for an area when you need it, or before changing its behaviour, and update it in the same
+commit as the change (`~/projects/knowledge-hub/howto/docs.md`). Each doc's **Decisions** section holds traps:
+changes already tried that broke. Don't undo one without reading its reason. On an error or a failing test,
+look in `docs/problems.md` first; once a new one is solved, add it there.
+
+- `docs/app.md`: layers and moving between pages, file and track lists, dialogs, notices, directory watching,
+  network shares, probe cache, config file and settings, CLI, tool detection, notifications, terminal setup;
+  UI rules (back keys, "not implemented yet" wording, no inline key help)
+- `docs/keybindings.md`: every key per page and popup, key routing, the `?` popup and `key_context`, how to
+  add a key (vim conventions, modifiers on directional pairs)
+- `docs/editing.md`: staging track and container edits, conflicts, Ctrl+S save and batch processing, the remux
+  command, validation, publish/rollback/cleanup, progress phases, `edit_errors.log`, chapter tracks
+- `docs/subtitles.md`: embedded vs sidecar tracks, import, export, conversion, OCR, seconv, new empty tracks,
+  languages, which container takes which format
+- `docs/subtitle-edit.md`: the subtitle edit page (`c`): cue list, timeline, timing mode, retiming, auto sync
+  (`A`), search, staged cue edits and how they are written
+- `docs/preview.md`: burned-in still frames, image protocols, the frame cache, warm pass, scrub playback, audio
+- `docs/testing.md`: commands and timings, unit and e2e suites, harness and fixtures, coverage, tool floors and
+  CI, versioning and releases
+- `docs/problems.md`: errors and failing tests met before, by symptom, with cause and fix
+
+Unbuilt work: `BACKLOG.md` (not tracked; public repo).
 
 ## Workflow
 
@@ -17,14 +40,12 @@ A change is done when all of these pass, in this order:
 4. Report unit coverage method and totals, or say it could not be measured.
 
 **E2E runs are restricted**: `cargo test --test e2e <scenario> -- --exact` only for a scenario you are writing or
-changing; the full `cargo test --test e2e` only as the release gate below.
+changing; the full `cargo test --test e2e` only as the release gate (`docs/testing.md`).
 
-Everything goes straight to `main`, no feature branches. Commit quick and often and push, one coherent change each; subjects are
-Conventional Commits (`.githooks/commit-msg`).
+Everything goes straight to `main`, no feature branches. Commit quick and often and push, one coherent change
+each; subjects are Conventional Commits (`.githooks/commit-msg`).
 
-**Releases**: a tag is the deploy. Nothing runs on plain pushes; a bare `MAJOR.MINOR` tag on `main` (`0.11`, no `v`,
-no patch; the workflow writes `0.11.0` into `Cargo.toml`) runs `.github/workflows/publish.yml`, which runs fmt, clippy, unit and e2e tests, then publishes to crates.io.
-Before tagging, run the release gate locally: the full `cargo test --test e2e` and the coverage run below.
+**Releases**: a tag is the deploy (`docs/testing.md` → "Releases", with the release gate).
 
 ## Code rules
 
@@ -40,7 +61,6 @@ Before tagging, run the release gate locally: the full `cargo test --test e2e` a
 - **Never resolve the real cache directory in a test.** `DiskCache::cache_dir()` is throwaway under `cfg(test)`
   and the e2e harness redirects `XDG_CACHE_HOME`. Without both, tests overwrite the user's probe cache and fill
   `~/.cache/reel-tui/edit_errors.log` — the log to read first when hunting edit regressions.
-- `preview.rs` does not go through `edit.rs`, so a read-only preview never writes `edit_errors.log`.
 
 ## Testing policy
 
@@ -60,127 +80,3 @@ Before tagging, run the release gate locally: the full `cargo test --test e2e` a
   `lavfi` sources over real codecs and containers; that realism is the point.
 - **E2E scenarios that render preview frames take `harness::frame_cache_lock()`**, or parallel scenarios evict
   each other's frames and hang.
-- The e2e harness uses a halfblocks picker on purpose: it is the only image protocol `TestBackend` records.
-
-### Release coverage
-
-Only at the release gate (it runs the full e2e suite):
-
-```sh
-cargo +nightly llvm-cov clean --workspace
-cargo +nightly llvm-cov --no-report --branch
-cargo +nightly llvm-cov --no-report --branch --test e2e
-cargo +nightly llvm-cov report --branch --summary-only
-```
-
-- Plain `cargo llvm-cov` silently drops the e2e target.
-- Do not set `LLVM_COV`/`LLVM_PROFDATA` to `/usr/bin` tools (`raw profile version mismatch`).
-- **If figures look halved**, `report` merged unexecuted objects (`debug/reel`, `build/*/out/reel`,
-  `deps/reel_tui-*`): about twice the expected function count, zero branch counters. Find the object list with
-  `--verbose` and run `llvm-cov report` on only the `out/reel_tui-*` and `out/e2e-*` binaries.
-
-## Tool floors
-
-Measured; do not lower one without re-measuring (`src/requirements.rs`). CI installs from
-`.github/actions/media-tools`, never distro packages.
-
-- **FFmpeg 8.1**: below it, MP4/MOV track titles read as absent and a remux erases them while validation passes.
-- **seconv 5.1.0**: its `--version` says 5.0.0, so detection probes `--help` for `--no-vobsub-isolate-colors`.
-- **Tesseract 4.0** for OCR.
-- **`pkg-config` + ALSA headers** to build (`cpal`). No sound device is needed: `SilentOutput` is the
-  production fallback.
-
-## Traps
-
-### Remuxing
-
-- **MP4/MOV chapter tracks** (`probe::is_chapter_track`, by container tag, not codec — GoPro `gpmd` is also
-  `bin_data`) are never mapped, since `-map_chapters 0` writes them itself and Matroska refuses the duplicate.
-  The muxer's own chapter track must be filtered from every output count (`validate_result`,
-  `muxer_forced_default_positions`, `apply_edits`), or correct output fails as misordered.
-- `reconcile_files` remaps staged subtitle changes by path and fingerprint (`App::remap_subtitle_changes`),
-  including `left_subtitle_order` positions. Do not go back to clearing them: writing a sidecar would discard
-  every other staged change on the file.
-
-### Subtitle formats
-
-- **ASS is never transcoded** (it loses styles and positioning). **libass picks its reader by file extension**,
-  so staged files must keep the right extension (`CueSlot`), and the staged filename and extraction `-c:s` must
-  agree (`extracted_format`).
-- Cue editing is SubRip only: ASS timing anchors `\move`/`\fad`/karaoke tags.
-- `cue::collapse` folds only *adjacent* events with identical start, end and text. Do not loosen it — karaoke
-  syllables differ per timing on purpose.
-
-### Frame cache (`framecache.rs`)
-
-- **`media_key` describes the video stream** (`preview::video_identity`), not the file, so a remuxing save keeps
-  every frame. Use the stream's duration (or its Matroska `DURATION` tag), never the file's — FFmpeg 8.1 shifts
-  audio ends on remux. **Do not reintroduce `migrate`, `frames_survive_edit`, `App::move_frame_cache` or
-  `pending_frame_moves`.**
-- **`cue_key` hashes the staged file handed to libass plus timing**, not the cue text, and covers every cue on
-  screen with it.
-- **Evict whole media directories only**, never single frames, never the open one.
-- Bump `CACHE_FORMAT_VERSION` when a stored frame changes meaning.
-
-### Frame rendering
-
-- A burn stages every cue on screen at that moment, and the anchor cue is always included.
-- **The warm pass builds groups from the whole cue list, not its slice**, and **each warm worker stages under its
-  own filename** (`warm_cue_file(n)`). Either mistake files a wrong picture under the right key; only the bytes
-  show it.
-- Still grab needs `-pix_fmt yuvj420p` (mjpeg refuses limited-range YUV).
-- When nothing is on screen, emit **no `subtitles` filter** (libass rejects an empty file), and don't leave a
-  dangling comma in the filter chain.
-- `newest_frame` must carry a coalesced-away `wanted`/`scrub` forward, or the pane stays empty.
-- `FRAME_DEBOUNCE` holds back only a cue that must be rendered, not the whole dispatch.
-- `window_radius()`, `prune_frames`, `nearby_frame_targets` and `has_missing_nearby` must use the same radius.
-- **Halfblocks is refused for real use** (`preview::drawing_picker`); never add a cells-and-colours fallback.
-
-### Scrub playback
-
-- `scale` is a literal `W:H` without `force_original_aspect_ratio`: output is sliced by `w*h*3`, so a frame one
-  row short shears all the rest.
-- **Sound goes to a file, not a second pipe** (two pipes deadlock). A run with no sound must delete that file
-  first and not read it after, or the previous cue's audio plays.
-- Speed: `setpts` goes *after* `subtitles` and *before* `fps`; quarter speed is `atempo=0.5,atempo=0.5`
-  (`atempo=0.25` is refused); budget the stretched span (`span / speed`); cap fps at the source's rate
-  (`source_capped_fps`) before budgeting.
-- **`playback_cells` and `playback_pixels` apply the font's cell aspect ratio in opposite directions and must
-  cancel.** Never use a constant 2. Both errors distort the picture and no count or key notices.
-- **The audio device is the clock**; counting written samples leads by the device latency and looks like an early
-  subtitle. `span_slice` must not index past the end (`handed_over` overruns).
-- **A pane resize must not stop a playback**: starting one adds a status row, which resizes the pane.
-- **No dialog over a running or decoding playback, and no still image under any dialog.** Image protocols
-  bypass the cell buffer, so either way you get an invisible dialog that eats keys, or a stale border.
-  `TestBackend` cannot see it; the tests assert the rule.
-
-### Subtitle edit page state
-
-- **Staged cue edits are keyed by file position** and checked against a snapshot of words *and* timing. Page
-  positions differ once cues are added or removed; translate through `SubtitleEditState::origins` and never
-  renumber staged keys.
-- **`rewrite_srt_cues` order is fixed**: check deletions against the file, apply rewrites, drop deletions, append
-  insertions, then sort and renumber. Positions address the file as read.
-- One staged entry per cue, storing the result, not the operation; insertions are the only second map.
-- **Do not recompute overlap groups after a retiming** (it reflows the list under a held key); do repack lanes.
-  Groups are recomputed on insert/remove.
-- Global retiming fills the map in one pass (`App::shift_whole_track`); calling `stage_cue_change` per cue is
-  quadratic.
-- Retiming invalidates frames of every cue overlapping the old *or* new span, not just its own.
-- Draw every timeline cue the same way. Crowding is fixed by shortening the window, never by demoting cues
-  (tried, rejected). `axis_columns` is the single source of tick positions.
-- `App::notice` reaches this page through `edit_status_line`, not `render_footer`.
-- Which preview streams are chosen lives on `App`, not the page (switching destroys the page). Every command maps
-  streams by absolute index.
-- `close_subtitle_edit(PageExit::Reopening)` must not delete a new empty sidecar that the reopened page is about to read.
-- New subtitle tracks are zero-byte sidecars written immediately. Never default their language to `und` (saves
-  refuse it); an empty sidecar cannot be imported.
-- The cue search is a projection (`visible`). Never renumber the list for it, and don't filter the timeline.
-- `Alt+H`/`Alt+L` are deliberately unbound; do not give them a resize meaning back.
-
-### Keybindings popup
-
-- `App::key_context()` must mirror `handle_key`'s routing order exactly. The context is captured when `?` is
-  pressed, not at render time (by then the dialog is the popup).
-- Its cursor uses `choice_style`, never `Modifier::REVERSED`: the e2e harness treats reversed cells as search
-  hits and timing handles only.

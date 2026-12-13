@@ -3686,7 +3686,7 @@ fn keybindings_title(app: &App) -> String {
 /// The popup's own two keys, greyed at its foot.
 ///
 /// This is the one control hint in the application, and it is allowed precisely because it
-/// is *inside* the keybindings popup — the place `AGENTS.md` names as the sole home for
+/// is *inside* the keybindings popup — the place `CLAUDE.md` names as the sole home for
 /// keybinding help. `?` and `K` are the two keys that cannot document themselves anywhere
 /// else: `?` because the list it switches to is the one the reader is standing in, and `K`
 /// because its panel is what would have explained it.
@@ -15887,7 +15887,7 @@ mod tests {
         std::fs::remove_dir_all(directory).unwrap();
     }
 
-    /// AGENTS.md forbids per-view keybinding hints; the global `?` popup is the only
+    /// CLAUDE.md forbids per-view keybinding hints; the global `?` popup is the only
     /// place controls are documented. This keeps that from being undone by accident.
     #[test]
     fn the_edit_page_should_not_carry_inline_control_hints() {

@@ -30,7 +30,7 @@ impl DiskCache {
     /// appends to `edit_errors.log` — so without this, every `cargo test` run rewrote
     /// the user's real probe cache with `/tmp` fixture paths and appended each test's
     /// deliberately-failing edit to the real failure log. That log is the first place
-    /// AGENTS.md says to look when hunting a regression, and it had reached 1132 lines
+    /// the docs say to look when hunting a regression, and it had reached 1132 lines
     /// of which 925 were test noise.
     ///
     /// The e2e binary links this crate compiled *without* `cfg(test)`, so it is not
@@ -318,7 +318,7 @@ mod tests {
 
     /// Regression test for a real leak: `cargo test` was rewriting the user's real
     /// `probe_cache.json` with `/tmp` fixture paths and appending every deliberately
-    /// failing test edit to their real `edit_errors.log` — the log AGENTS.md points at
+    /// failing test edit to their real `edit_errors.log` — the log the docs point at
     /// as the first place to look when hunting a regression, found holding 925 lines of
     /// test noise against 207 real ones. Nothing in the unit-test binary may resolve to
     /// a directory the user actually keeps data in.

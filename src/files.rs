@@ -146,7 +146,7 @@ fn stat_candidates_concurrently(candidates: Vec<(PathBuf, String)>) -> Vec<FileE
 
 /// How long the monitor waits between full rescans. A network mount pays a round trip
 /// per `stat`, so rescanning it at the local cadence turns idle browsing into constant
-/// traffic — see the adaptive-filesystem notes in AGENTS.md.
+/// traffic — see `docs/app.md` → "Network shares".
 fn reconcile_interval(is_network: bool) -> Duration {
     if is_network {
         NETWORK_RECONCILE_INTERVAL

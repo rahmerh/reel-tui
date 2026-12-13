@@ -1,7 +1,7 @@
 name: Install media tools
 description: >-
   Installs the external tools reel requires, at or above the floors recorded in
-  AGENTS.md. The runner's own packages are deliberately not used for FFmpeg:
+  docs/testing.md. The runner's own packages are deliberately not used for FFmpeg:
   ubuntu-latest ships 6.1.1, which is below the 8.1 floor and which reel refuses
   to run against.
 
@@ -46,7 +46,7 @@ runs:
         # A build dependency, not a runtime one: `alsa-sys`'s build script is a
         # bare `pkg_config::probe_library("alsa")`, so without these the crate
         # fails to compile and nothing in the suite runs. The runner has no
-        # sound device and does not need one — the timing page's playback falls
+        # sound device and does not need one — the subtitle edit page's playback falls
         # back to `audio::SilentOutput`, which is the same production path a
         # user without a sound card takes.
         sudo apt-get install -y pkg-config libasound2-dev

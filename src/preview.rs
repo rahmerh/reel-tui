@@ -12,7 +12,7 @@
 //! Deliberately *not* routed through `edit.rs`'s subtitle extraction. That path drags in
 //! `SubtitleChange`, `ProgressReporter`, `EditError`, `seconv` and the OCR fallbacks, and
 //! — worse — reports its failures into `~/.cache/reel-tui/edit_errors.log`, which
-//! `AGENTS.md` designates as the first place to look when hunting an *edit* regression.
+//! `docs/problems.md` names as the first place to look when hunting an *edit* regression.
 //! A read-only preview has no business writing there, so this owns its ~30 lines of
 //! command construction instead.
 //!

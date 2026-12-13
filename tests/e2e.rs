@@ -1020,7 +1020,7 @@ fn the_subtitle_edit_page_should_load_cues_for_embedded_and_sidecar_srt_tracks()
     let screen = app.screen();
     // The first two cues are on screen together, so they are one row of the list and carry
     // the compact timing that fits half a panel; the third stands alone and keeps the full
-    // one. See **Cues That Share The Screen Are One Row** in AGENTS.md.
+    // one. See the overlap groups in `docs/subtitle-edit.md`.
     assert!(
         screen.contains("Overlapping opener") && screen.contains("0:00.5→0:02.0"),
         "the cue list should show cue text and timing:\n{screen}"
