@@ -22,8 +22,8 @@ changing; the full `cargo test --test e2e` only as the release gate below.
 Everything goes straight to `main`, no feature branches. Commit quick and often and push, one coherent change each; subjects are
 Conventional Commits (`.githooks/commit-msg`).
 
-**Releases**: a tag is the deploy. Nothing runs on plain pushes; an exact semver tag on `main` (`0.2.0`) runs
-`.github/workflows/publish.yml`, which runs fmt, clippy, unit and e2e tests, then publishes to crates.io.
+**Releases**: a tag is the deploy. Nothing runs on plain pushes; a bare `MAJOR.MINOR` tag on `main` (`0.11`, no `v`,
+no patch; the workflow writes `0.11.0` into `Cargo.toml`) runs `.github/workflows/publish.yml`, which runs fmt, clippy, unit and e2e tests, then publishes to crates.io.
 Before tagging, run the release gate locally: the full `cargo test --test e2e` and the coverage run below.
 
 ## Code rules

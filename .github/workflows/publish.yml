@@ -3,7 +3,7 @@ name: Publish to crates.io
 on:
   push:
     tags:
-      - "[0-9]*.[0-9]*.[0-9]*"
+      - "[0-9]+.[0-9]+"
 
 run-name: Publish ${{ github.ref_name }} to crates.io
 
@@ -57,21 +57,14 @@ jobs:
           import re
           import subprocess
 
-          version = os.environ["RELEASE_VERSION"]
-          semver = re.compile(
-              r"^(0|[1-9][0-9]*)\."
-              r"(0|[1-9][0-9]*)\."
-              r"(0|[1-9][0-9]*)"
-              r"(?:-(?:"
-              r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
-              r"(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*"
-              r"))?"
-              r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
-          )
-          if not semver.fullmatch(version):
+          # Tags are MAJOR.MINOR (0.11); Cargo needs three parts, so the
+          # manifest gets a .0 patch (0.11.0).
+          tag = os.environ["RELEASE_VERSION"]
+          if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", tag):
               raise SystemExit(
-                  f"Tag {version!r} is not an exact SemVer version such as 0.2.0"
+                  f"Tag {tag!r} is not a MAJOR.MINOR version such as 0.11"
               )
+          version = f"{tag}.0"
 
           manifest_path = Path("Cargo.toml")
           manifest = manifest_path.read_text()
